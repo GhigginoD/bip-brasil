@@ -1,7 +1,13 @@
-import { app } from "./app";
+import express from "express";
+import "reflect-metadata";
+import pixRoutes from "./modules/pix/pix.routes";
 
 const PORT = process.env.PORT || 3000;
+const app = express();
 
+app.use(express.json());
+app.use("/pix", pixRoutes);
 app.listen(PORT, () => {
   console.log(`PIX Service running on port ${PORT}`);
 });
+export default app;
