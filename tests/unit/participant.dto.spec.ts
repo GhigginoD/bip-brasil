@@ -1,10 +1,10 @@
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
-import { ParticipantDTO } from "../../src/api/dto/participant.dto";
+import { PixParticipantExternal } from "../../src/api/dto/participants-external.dto";
 
 describe("ParticipantDTO", () => {
   it("should validate a correct participant", () => {
-    const dto = plainToInstance(ParticipantDTO, {
+    const dto = plainToInstance(PixParticipantExternal, {
       ispb: "12345678",
       nome: "Banco de Teste Bip Brasil",
       nome_reduzido: "banco teste",
@@ -16,7 +16,7 @@ describe("ParticipantDTO", () => {
   });
 
   it("should reject invalid ISPB", () => {
-    const dto = plainToInstance(ParticipantDTO, {
+    const dto = plainToInstance(PixParticipantExternal, {
       ispb: "ABCDEFGH",
       name: "Banco Teste",
       nome_reduzido: "Banco teste",

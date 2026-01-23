@@ -1,4 +1,4 @@
-import { Participant } from "../../src/models/participant.model";
+import { PixParticipantExternal } from "../../src/api/dto/participants-external.dto";
 
 type PixServiceModule = typeof import("../../src/modules/pix/pix.service");
 type BcbClientModule = typeof import("../../src/api/bcb.client");
@@ -11,7 +11,7 @@ describe("Integration: PixService", () => {
   let bcbClient: BcbClientModule;
   let NotFoundErrorClass: typeof import("../../src/shared/errors/not-found.error").NotFoundError;
 
-  const mockParticipants: Participant[] = [
+  const mockParticipants: PixParticipantExternal[] = [
     {
       ispb: "12345678",
       nome: "Banco A",
@@ -80,5 +80,45 @@ describe("Integration: PixService", () => {
     const result = await pixService.findParticipantByISPB("12.345.678");
 
     expect(result.ispb).toBe("12345678");
+  });
+
+  it("should NOT refresh the cache if TTL has not expired", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Date, "now").mockReturnValue(0);
+
+    const spy = jest
+      .spyOn(bcbClient, "getPixParticipants")
+      .mockResolvedValue(mockParticipants);
+
+    await pixService.findParticipantByISPB("12345678");
+
+    // Avança o tempo, mas ainda dentro do TTL (ex: 1 minuto)
+    jest.spyOn(Date, "now").mockReturnValue(60_000);
+
+    await pixService.findParticipantByISPB("87654321");
+
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
+  });
+
+  it("should refresh the cache after TTL expiration", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(Date, "now").mockReturnValue(0);
+
+    const spy = jest
+      .spyOn(bcbClient, "getPixParticipants")
+      .mockResolvedValue(mockParticipants);
+
+    await pixService.findParticipantByISPB("12345678");
+
+    // Simula expiração do TTL (ex: 5 minutos + 1ms)
+    jest.spyOn(Date, "now").mockReturnValue(5 * 60 * 1000 + 1);
+
+    await pixService.findParticipantByISPB("12345678");
+
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    jest.useRealTimers();
   });
 });

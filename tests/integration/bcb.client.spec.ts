@@ -1,6 +1,6 @@
 import "reflect-metadata"; // Necessário para class-transformer funcionar nos testes
 import { getPixParticipants } from "../../src/api/bcb.client";
-import { ParticipantDTO } from "../../src/api/dto/participant.dto";
+import { ParticipantResponseDto } from "../../src/modules/pix/dto/participant-response.dto";
 import { AppError } from "../../src/shared/errors/app.error";
 import { ExternalServiceError } from "../../src/shared/errors/external.error";
 import * as http from "../../src/shared/http/http.client";
@@ -37,7 +37,7 @@ describe("Integration: BCB Client", () => {
 
     // 4. Asserções
     expect(result).toHaveLength(1);
-    expect(result[0]).toBeInstanceOf(ParticipantDTO);
+    expect(result[0]).toBeInstanceOf(ParticipantResponseDto);
     expect(result[0].ispb).toBe("12345678");
 
     // @ts-ignore
