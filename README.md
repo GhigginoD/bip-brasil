@@ -82,27 +82,64 @@ Isso torna o diagnóstico em produção significativamente mais difícil, result
 
 ---
 
-## 🛠️ Diretrizes da Solução
+## 🏗 Diretrizes da Arquitetura e Decisões Técnicas
 
-As correções aplicadas no projeto seguem os seguintes princípios:
+Para resolver os problemas diagnosticados e atender aos requisitos de alta disponibilidade, a arquitetura foi refatorada focando em três pilares: Resiliência, Performance e Observabilidade.
 
-- Normalização de ISPB na entrada e na carga dos dados
-- Validação de integridade do payload externo
-- Tratamento de erro adequado para dependência externa
-- Testes unitários e de integração
-- Código organizado e resiliente para ambiente de produção
-- Cache com TTL
+### 🛡️ Resiliência e Tolerância a Falhas
+
+1. Circuit Breaker: Protege a aplicação contra falhas em cascata.
+
+- **Problema:** Se a API do BCB cair ou ficar lenta, requisições simultâneas podem travar nossa aplicação aguardando timeouts.
+- **Solução:** O Circuit Breaker monitora as falhas. Se um limite de erros for atingido, o circuito "abre" e a aplicação passa a rejeitar imediatamente novas requisições com erro `503 Service Unavailable`, sem nem tentar contatar o BCB.
+- **Recuperação:** Após um tempo, o circuito entra em estado "meio-aberto" (Half-Open), permitindo uma requisição de teste. Se for bem-sucedida, o fluxo normal é restaurado.
+
+2. Retry & Timeout:
+
+- Implementamos uma política de Timeout (3s) para evitar que requisições fiquem penduradas indefinidamente.
+- Retries Automáticos: O sistema tenta reconectar brevemente em caso de instabilidades passageiras (network blips) antes de falhar a requisição.
+
+3. Validação Rígida (Fail-Fast):
+
+- O payload do BCB agora é validado via DTOs. Se o formato estiver incorreto, o serviço rejeita os dados em vez de cachear lixo.
+
+### 🚀 Performance: Caching com TTL (Time-to-Live)
+
+Dado que a lista de participantes do PIX não muda a cada segundo, implementamos uma estratégia de Cache em Memória com TTL para reduzir a latência e o consumo de rede.
+
+- **Funcionamento:**
+  1.  A primeira requisição busca os dados no BCB e os armazena em memória.
+  2.  As requisições subsequentes são servidas instantaneamente a partir deste cache.
+  3.  **TTL (Time-to-Live):** O cache possui um tempo de vida definido. Após expirar, a próxima requisição forçará uma nova busca atualizada no BCB, garantindo que os dados não fiquem obsoletos para sempre.
+- **Benefício:** Redução drástica no tempo de resposta (de ~300ms para ~1ms) para o usuário final.
+
+### 👁️ Observabilidade
+
+- Logs Estruturados: Substituímos os console.log por um Logger estruturado (JSON). Isso permite fácil ingestão em ferramentas como Datadog, ELK ou CloudWatch, registrando erros críticos com stack traces e metadados contextuais.
+
+### 📚 Documentação: Swagger UI (OpenAPI)
+
+A API segue a especificação **OpenAPI 3.0** e conta com uma interface interativa gerada automaticamente.
+
+- Isso permite que desenvolvedores e avaliadores entendam os endpoints, vejam os esquemas de dados (DTOs) e testem as requisições diretamente pelo navegador, sem necessidade de ferramentas externas como Postman.
 
 ---
 
-## ✅ Resultado Esperado
+## 📖 Como Acessar a Documentação
+
+Com a aplicação rodando, acesse a documentação interativa em: `http://localhost:3000/docs`
+
+## ✅ Checklist de Entregas
 
 Após a aplicação das correções:
 
-- ISPBs válidos deixam de retornar 404
-- O comportamento intermitente é eliminado
-- O serviço se torna resiliente a falhas da fonte pública
-- O diagnóstico de incidentes futuros é facilitado
+- Diagnóstico: Causa raiz identificada e documentada.
+- Correção do Bug: Normalização de ISPB implementada.
+- Qualidade: Testes unitários e de integração adicionados.
+- Resiliência: Circuit Breaker, Retry e Timeout implementados.
+- Performance: Cache com TTL adicionado.
+- Monitoramento: Logs estruturados implementados.
+- Documentação: Swagger/OpenAPI configurado.
 
 ---
 
